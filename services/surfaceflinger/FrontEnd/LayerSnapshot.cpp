@@ -198,7 +198,36 @@ bool LayerSnapshot::hasBoxShadowSettings() const {
 
 bool LayerSnapshot::hasEffect() const {
     return fillsColor() || drawShadows() || hasBlur() || hasBorderSettings() ||
-            hasBoxShadowSettings() || postProcessShader;
+            hasBoxShadowSettings() ||
+            // On its own, the shader for the buffers of a hierarchy draws nothing.
+            (postProcessShader &&
+             postProcessTarget != layer_state_t::SampleTarget::SelfAndChildren);
+}
+
+bool LayerSnapshot::shouldPostProcess() const {
+    if (!postProcessEffect) {
+        return false;
+    }
+    if (postProcessTarget != layer_state_t::SampleTarget::SelfAndChildren) {
+        return true;
+    }
+    // This target covers whatever the app shows. Leave protected content and video to HWC: the
+    // former cannot be read here, and the latter is not worth the power.
+    if (!externalTexture || hasProtectedContent) {
+        return false;
+    }
+    switch (externalTexture->getPixelFormat()) {
+        case PIXEL_FORMAT_RGBA_8888:
+        case PIXEL_FORMAT_RGBX_8888:
+        case PIXEL_FORMAT_BGRA_8888:
+        case PIXEL_FORMAT_RGB_888:
+        case PIXEL_FORMAT_RGB_565:
+        case PIXEL_FORMAT_RGBA_1010102:
+        case PIXEL_FORMAT_RGBA_FP16:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool LayerSnapshot::hasSomethingToDraw() const {
@@ -578,7 +607,7 @@ void LayerSnapshot::merge(const RequestedLayerState& requested, bool forceUpdate
                  layer_state_t::eEdgeExtensionChanged | layer_state_t::eBorderSettingsChanged)) {
         forceClientComposition = shadowSettings.length > 0 || stretchEffect.hasEffect() ||
                 edgeExtensionEffect.hasEffect() || borderSettings.strokeWidth > 0 ||
-                !boxShadowSettings.boxShadows.empty() || hasSmpte2094_50;
+                !boxShadowSettings.boxShadows.empty() || hasSmpte2094_50 || shouldPostProcess();
     }
 
     if (forceUpdate ||
@@ -618,7 +647,7 @@ void LayerSnapshot::merge(const RequestedLayerState& requested, bool forceUpdate
         postProcessTarget = requested.postProcessTarget;
         if (shaderRegistry && postProcessShader) {
             postProcessEffect = shaderRegistry->getShader(postProcessShader);
-            if (postProcessEffect) {
+            if (shouldPostProcess()) {
                 forceClientComposition = true;
             }
         } else {

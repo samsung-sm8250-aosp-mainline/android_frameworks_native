@@ -169,7 +169,7 @@ struct LayerSnapshot : public compositionengine::LayerFECompositionState {
 
     sp<IBinder> postProcessShader;
     std::shared_ptr<std::vector<uint8_t>> postProcessUniforms;
-    layer_state_t::SampleTarget postProcessTarget;
+    layer_state_t::SampleTarget postProcessTarget = layer_state_t::SampleTarget::Self;
     sk_sp<SkRuntimeEffect> postProcessEffect;
 
     static bool isOpaqueFormat(PixelFormat format);
@@ -182,6 +182,8 @@ struct LayerSnapshot : public compositionengine::LayerFECompositionState {
     bool hasBlur() const;
     bool hasBufferOrSidebandStream() const;
     bool hasEffect() const;
+    // Returns true if the post process shader has to run on the current content.
+    bool shouldPostProcess() const;
     bool hasBoxShadowSettings() const;
     bool hasBorderSettings() const;
     bool hasSomethingToDraw() const;

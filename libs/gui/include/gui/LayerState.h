@@ -343,7 +343,8 @@ struct layer_state_t {
             layer_state_t::eFrameRateSelectionPriority | layer_state_t::eFixedTransformHintChanged |
             layer_state_t::eSystemContentPriorityChanged |
             layer_state_t::eDesiredMaxHdrHeadroomChanged |
-            layer_state_t::eCompositionFilterFlagChanged;
+            layer_state_t::eCompositionFilterFlagChanged |
+            layer_state_t::ePostProcessChanged;
 
     // Changes affecting data sent to input.
     static constexpr auto INPUT_CHANGES = layer_state_t::eAlphaChanged |
@@ -549,8 +550,11 @@ struct layer_state_t {
     enum class SampleTarget : uint32_t {
         Self,
         Behind,
+        // Like Self, and also for the buffers of the layers below this one that do not have a
+        // shader of their own. Meant for the window of an app.
+        SelfAndChildren,
     };
-    SampleTarget postProcessTarget;
+    SampleTarget postProcessTarget = SampleTarget::Self;
 
 protected:
     struct NotDefaultComparableState {

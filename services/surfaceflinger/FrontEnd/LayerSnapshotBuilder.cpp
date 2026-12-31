@@ -881,9 +881,17 @@ void LayerSnapshotBuilder::updateSnapshot(LayerSnapshot& snapshot, const Args& a
                 : parentSnapshot.stretchEffect;
     }
 
-    if (forceUpdate || snapshot.clientChanges & layer_state_t::ePostProcessChanged) {
-        snapshot.postProcessShader = requested.postProcessShader;
-        snapshot.postProcessUniforms = requested.postProcessUniforms;
+    // Any forced update merged the requested state again, which drops what was inherited.
+    if (forceUpdate || args.forceUpdate != ForceUpdateFlags::NONE ||
+        snapshot.clientChanges & layer_state_t::ePostProcessChanged) {
+        const bool inherit = !requested.postProcessShader && parentSnapshot.postProcessShader &&
+                parentSnapshot.postProcessTarget == layer_state_t::SampleTarget::SelfAndChildren;
+        snapshot.postProcessShader =
+                inherit ? parentSnapshot.postProcessShader : requested.postProcessShader;
+        snapshot.postProcessUniforms =
+                inherit ? parentSnapshot.postProcessUniforms : requested.postProcessUniforms;
+        snapshot.postProcessTarget =
+                inherit ? parentSnapshot.postProcessTarget : requested.postProcessTarget;
         if (args.shaderRegistry && snapshot.postProcessShader) {
             snapshot.postProcessEffect = args.shaderRegistry->getShader(snapshot.postProcessShader);
         } else {
@@ -1114,7 +1122,8 @@ void LayerSnapshotBuilder::updateSnapshot(LayerSnapshot& snapshot, const Args& a
             snapshot.stretchEffect.hasEffect() || snapshot.edgeExtensionEffect.hasEffect() ||
             snapshot.borderSettings.strokeWidth > 0 ||
             !snapshot.boxShadowSettings.boxShadows.empty() ||
-            snapshot.renderCommandBuffer != nullptr || hasSmpte2094_50;
+            snapshot.renderCommandBuffer != nullptr || hasSmpte2094_50 ||
+            snapshot.shouldPostProcess();
 
     snapshot.contentOpaque = snapshot.isContentOpaque();
     snapshot.isOpaque = snapshot.contentOpaque &&

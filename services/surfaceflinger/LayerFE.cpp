@@ -114,10 +114,14 @@ std::optional<compositionengine::LayerFE::LayerSettings> LayerFE::prepareClientC
 
     layerSettings->borderSettings = mSnapshot->borderSettings;
     layerSettings->boxShadowSettings = mSnapshot->boxShadowSettings;
-    layerSettings->postProcessEffect = mSnapshot->postProcessEffect;
-    layerSettings->postProcessUniforms = mSnapshot->postProcessUniforms;
+    if (mSnapshot->shouldPostProcess()) {
+        layerSettings->postProcessEffect = mSnapshot->postProcessEffect;
+        layerSettings->postProcessUniforms = mSnapshot->postProcessUniforms;
+    }
     layerSettings->postProcessTarget =
-            static_cast<renderengine::LayerSettings::SampleTarget>(mSnapshot->postProcessTarget);
+            mSnapshot->postProcessTarget == layer_state_t::SampleTarget::Behind
+            ? renderengine::LayerSettings::SampleTarget::Behind
+            : renderengine::LayerSettings::SampleTarget::Self;
 
     return layerSettings;
 }
